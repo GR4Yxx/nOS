@@ -17,6 +17,7 @@ ROUTES = {
     "file_create":    file_handler.create,
     "file_delete":    file_handler.delete,
     "file_move":      file_handler.move,
+    "file_rename":    file_handler.rename,
     "web_search":     web_handler.search,
     "install_app":    install_handler.handle,
     "get_data":       data_handler.handle,

@@ -111,6 +111,28 @@ def _find_dir(name: str) -> Path | None:
     return None
 
 
+def rename(intent: dict) -> str:
+    src = intent.get("src", "").strip()
+    new_name = intent.get("new_name", "").strip()
+
+    if not src or not new_name:
+        return "Source path and new name required."
+
+    src_path = Path(src).expanduser()
+    if not src_path.exists():
+        return f"'{src_path}' does not exist."
+
+    dest_path = src_path.parent / new_name
+    if dest_path.exists():
+        return f"'{new_name}' already exists in {src_path.parent}."
+
+    try:
+        src_path.rename(dest_path)
+        return f"Renamed '{src_path.name}' → '{new_name}'"
+    except Exception as e:
+        return f"Could not rename: {e}"
+
+
 def move(intent: dict) -> str:
     src = intent.get("src", "").strip()
     dest = intent.get("dest", "").strip()

@@ -36,6 +36,11 @@ def _resolve_binary(name: str) -> str:
     return BINARY_ALIASES.get(name, name)
 
 
+def _is_running(binary: str) -> bool:
+    result = subprocess.run(["pgrep", "-x", binary], capture_output=True)
+    return result.returncode == 0
+
+
 def open_app(intent: dict) -> str:
     target = intent.get("target", "").strip()
     if not target:
@@ -45,6 +50,9 @@ def open_app(intent: dict) -> str:
 
     if not shutil.which(binary):
         return f"'{target}' not found. Try: install {target}"
+
+    if _is_running(binary):
+        return f"{target} is already running."
 
     if binary in GUI_APPS:
         return wayland_sandbox.launch(binary)

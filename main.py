@@ -3,6 +3,7 @@
 nOS — AI-native OS framework
 Text in → LLaMA 3 8B → system actions out. No GUI.
 """
+import re
 import sys
 import time
 import readline  # enables up-arrow command history
@@ -49,10 +50,13 @@ def print_banner():
 def print_result(intent: dict, result: str, elapsed: float):
     action = intent.get("action", "unknown")
     color = ACTION_COLORS.get(action, "white")
+    lines = result.strip().split("\n")
 
     print()
-    print(colored(f"  [{action}]", color, attrs=["bold"]) + "  " + colored(result, "white"))
-    print(colored(f"  executed in {elapsed:.2f}s", "dark_grey"))
+    print(colored(f"  [{action}]", color, attrs=["bold"]) + "  " + colored(lines[0], "white"))
+    for line in lines[1:]:
+        print(colored(f"  {line}", "white"))
+    print(colored(f"  {elapsed:.2f}s", "dark_grey"))
     print()
 
 
@@ -64,7 +68,7 @@ def run_always_on(session_history: list):
             user_input = listen()
             if not user_input:
                 continue
-            print(colored("  thinking...", "dark_grey"), end="\r")
+            print(colored("  thinking...", "dark_grey") + "               ", end="\r")
             t0 = time.time()
             context = memory_recall(user_input)
             intents = parse_intent(user_input, context, session_history)
@@ -112,8 +116,13 @@ def run():
             run_always_on(session_history)
             continue
 
+        # Conversational short-circuit
+        if re.match(r"^(?:hello|hi|hey|thanks|thank you|ok|okay|cool|great|good|nice|yes|no|sure)[\s!.]*$", user_input, re.I):
+            print(colored("\n  hey. give me a command.\n", "dark_grey"))
+            continue
+
         # Parse intent
-        print(colored("  thinking...", "dark_grey"), end="\r")
+        print(colored("  thinking...", "dark_grey") + "               ", end="\r")
         t0 = time.time()
         context = memory_recall(user_input)
         intents = parse_intent(user_input, context, session_history)

@@ -1,13 +1,24 @@
+import subprocess
 import requests
 
-
 DDGO_API = "https://api.duckduckgo.com/"
+
+
+def _open_in_browser(url: str) -> None:
+    """Open a URL in Firefox via swaymsg (non-blocking)."""
+    subprocess.Popen(
+        ["swaymsg", "exec", f"firefox '{url}'"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
 
 
 def search(intent: dict) -> str:
     query = intent.get("query", "").strip()
     if not query:
         return "No search query provided."
+
+    search_url = "https://duckduckgo.com/?q=" + query.replace(" ", "+")
 
     try:
         resp = requests.get(
@@ -18,12 +29,13 @@ def search(intent: dict) -> str:
         resp.raise_for_status()
         data = resp.json()
     except Exception as e:
-        return f"Web search failed: {e}"
+        _open_in_browser(search_url)
+        return f"Search request failed ({e}). Opening browser."
 
     lines = [f"Search results for '{query}':"]
 
     # Abstract (direct answer)
-    if data.get("Abstract"):
+    if data.get("AbstractText"):
         lines.append(f"\n  {data['AbstractText']}")
         if data.get("AbstractURL"):
             lines.append(f"  Source: {data['AbstractURL']}")
@@ -34,12 +46,13 @@ def search(intent: dict) -> str:
         lines.append("\n  Related:")
         for t in topics:
             if isinstance(t, dict) and t.get("Text"):
-                url = t.get("FirstURL", "")
                 lines.append(f"  • {t['Text'][:120]}")
-                if url:
-                    lines.append(f"    {url}")
+                if t.get("FirstURL"):
+                    lines.append(f"    {t['FirstURL']}")
 
+    # No instant answer — open browser
     if len(lines) == 1:
-        lines.append(f"  No instant results found. Try: https://duckduckgo.com/?q={query.replace(' ', '+')}")
+        _open_in_browser(search_url)
+        return f"No instant answer for '{query}'. Opening browser."
 
     return "\n".join(lines)
