@@ -1,0 +1,139 @@
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+
+def search(intent: dict) -> str:
+    query = intent.get("query", "").strip()
+    if not query:
+        return "No search query provided."
+
+    home = Path.home()
+    # Use fd if available, else fall back to find
+    import shutil
+    matches = []
+    if shutil.which("fd"):
+        fd_result = subprocess.run(
+            ["fd", "--type", "f", "--hidden", "--exclude", ".git",
+             "--exclude", "venv", "-i", query, str(home)],
+            capture_output=True, text=True, timeout=15,
+        )
+        if fd_result.returncode == 0 and fd_result.stdout.strip():
+            matches = fd_result.stdout.strip().split("\n")[:10]
+
+    if not matches:
+        find_result = subprocess.run(
+            ["find", str(home), "-iname", f"*{query}*",
+             "-not", "-path", "*/.*", "-not", "-path", "*/venv/*"],
+            capture_output=True, text=True, timeout=15,
+        )
+        matches = find_result.stdout.strip().split("\n")[:10] if find_result.stdout.strip() else []
+
+    if not matches or matches == [""]:
+        return f"No files found matching '{query}'."
+
+    result = f"Found {len(matches)} result(s) for '{query}':\n"
+    for m in matches:
+        result += f"  {m}\n"
+    return result.strip()
+
+
+def create(intent: dict) -> str:
+    name = intent.get("name", "").strip()
+    path = intent.get("path", "~").strip()
+    ftype = intent.get("type", "file").strip()
+
+    if not name:
+        return "No filename specified."
+
+    base = Path(path).expanduser()
+    target = base / name
+
+    try:
+        if ftype == "dir":
+            target.mkdir(parents=True, exist_ok=True)
+            return f"Created directory: {target}"
+        else:
+            target.touch(exist_ok=True)
+            return f"Created file: {target}"
+    except Exception as e:
+        return f"Could not create '{target}': {e}"
+
+
+def delete(intent: dict) -> str:
+    path = intent.get("path", "").strip()
+    if not path:
+        return "No path specified."
+
+    target = Path(path).expanduser()
+    if not target.exists():
+        return f"'{target}' does not exist."
+
+    # Safety: refuse to delete home dir or root
+    home = Path.home()
+    if target == home or str(target) == "/":
+        return "Refusing to delete home directory or root."
+
+    confirm = input(f"  Confirm delete '{target}'? [y/N] ").strip().lower()
+    if confirm != "y":
+        return "Delete cancelled."
+
+    try:
+        if target.is_dir():
+            shutil.rmtree(target)
+        else:
+            target.unlink()
+        return f"Deleted: {target}"
+    except Exception as e:
+        return f"Could not delete '{target}': {e}"
+
+
+def _find_dir(name: str) -> Path | None:
+    """Search home directory for a folder matching name."""
+    clean = name.rstrip("/")
+    home = Path.home()
+    if shutil.which("fd"):
+        result = subprocess.run(
+            ["fd", "--type", "d", "-i", clean, str(home),
+             "--exclude", ".git", "--exclude", "venv"],
+            capture_output=True, text=True, timeout=10,
+        )
+        if result.returncode == 0 and result.stdout.strip():
+            return Path(result.stdout.strip().split("\n")[0])
+    result = subprocess.run(
+        ["find", str(home), "-type", "d", "-iname", clean,
+         "-not", "-path", "*/.*", "-not", "-path", "*/venv/*"],
+        capture_output=True, text=True, timeout=10,
+    )
+    if result.stdout.strip():
+        return Path(result.stdout.strip().split("\n")[0])
+    return None
+
+
+def move(intent: dict) -> str:
+    src = intent.get("src", "").strip()
+    dest = intent.get("dest", "").strip()
+
+    if not src or not dest:
+        return "Source and destination paths required."
+
+    src_path = Path(src).expanduser()
+    dest_path = Path(dest).expanduser()
+
+    if not src_path.exists():
+        return f"Source '{src_path}' does not exist."
+
+    # If dest doesn't exist as a literal path, search for the directory
+    if not dest_path.exists():
+        found = _find_dir(dest_path.name if dest_path.name else dest)
+        if found:
+            dest_path = found / src_path.name
+        else:
+            return f"Destination '{dest}' not found. Create the folder first."
+
+    try:
+        shutil.move(str(src_path), str(dest_path))
+        return f"Moved '{src_path}' → '{dest_path}'"
+    except Exception as e:
+        return f"Could not move file: {e}"

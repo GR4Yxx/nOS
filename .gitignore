@@ -1,0 +1,44 @@
+# Python
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Environment & credentials
+.env
+.env.*
+config.py
+
+# nOS local data
+~/.nos/
+*.db
+*.sqlite
+
+# Logs
+*.log
+logs/
+
+# Claude / AI tooling
+.claude/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Screenshots / recordings
+*.png
+*.mp4
+*.mkv
