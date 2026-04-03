@@ -3,7 +3,8 @@ import subprocess
 from pathlib import Path
 
 NAME    = "file"
-ACTIONS = ["file_search", "file_create", "file_delete", "file_move", "file_rename"]
+FOCUSABLE    = False
+CAPABILITIES = ["file_search", "file_create", "file_delete", "file_move", "file_rename"]
 EXAMPLES = [
     '"find my resume" → {"action": "file_search", "query": "resume"}',
     '"create a file called notes.txt" → {"action": "file_create", "name": "notes.txt", "type": "file"}',

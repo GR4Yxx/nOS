@@ -3,7 +3,8 @@ import shutil
 from termcolor import colored
 
 NAME    = "install"
-ACTIONS = ["install_app"]
+FOCUSABLE    = False
+CAPABILITIES = ["install_app"]
 EXAMPLES = [
     '"install discord" → {"action": "install_app", "target": "discord", "action_type": "install"}',
     '"get discord" → {"action": "install_app", "target": "discord", "action_type": "install"}',

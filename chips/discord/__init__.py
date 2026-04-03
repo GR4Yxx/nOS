@@ -1,9 +1,10 @@
-NAME     = "discord"
-CHIP     = "message"
-ACTIONS  = []
+NAME         = "discord"
+FOCUSABLE    = False
+CAPABILITIES = ["discord_send"]
 EXAMPLES = [
-    '"send a discord message in general saying hello" → {"action": "send_message", "service": "discord", "channel": "general", "message": "hello"}',
-    '"tell general on discord: meeting at 5" → {"action": "send_message", "service": "discord", "channel": "general", "message": "meeting at 5"}',
+    '"send a discord message in general saying hello" → {"action": "discord_send", "channel": "general", "message": "hello"}',
+    '"tell general on discord: meeting at 5" → {"action": "discord_send", "channel": "general", "message": "meeting at 5"}',
+    '"discord message to announcements: server is back up" → {"action": "discord_send", "channel": "announcements", "message": "server is back up"}',
 ]
 
 

@@ -1,7 +1,8 @@
 from .fragments import volume, brightness, wifi
 
 NAME    = "system"
-ACTIONS = ["system_settings"]
+FOCUSABLE    = False
+CAPABILITIES = ["system_settings"]
 EXAMPLES = [
     '"set volume to 50" → {"action": "system_settings", "setting": "volume", "action_type": "set", "value": 50}',
     '"turn brightness down to 40" → {"action": "system_settings", "setting": "brightness", "action_type": "set", "value": 40}',

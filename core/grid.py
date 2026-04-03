@@ -10,25 +10,21 @@ _RIG_PATH = Path(__file__).parent.parent / "nos.rig"
 
 ROUTES: dict = {}
 
-MEDIA_SUBACTIONS  = {"play", "pause", "next", "previous", "search", "volume"}
-SYSTEM_SUBACTIONS = {"set", "get", "connect", "status", "list"}
-
 
 def load(rig_path: Path = _RIG_PATH) -> None:
-    """Read nos.rig, import enabled chips, build ROUTES."""
+    """Read nos.rig, import enabled chips, build ROUTES from each chip's CAPABILITIES."""
     global ROUTES
     ROUTES = {}
 
     with open(rig_path, "rb") as f:
         rig = tomllib.load(f)
 
-    chips_conf = rig.get("chips", {})
-    enabled    = chips_conf.get("enabled", [])
+    enabled = rig.get("chips", {}).get("enabled", [])
 
     for chip_name in enabled:
         chip = importlib.import_module(f"chips.{chip_name}")
-        for action in chip.ACTIONS:
-            ROUTES[action] = chip.handle
+        for capability in chip.CAPABILITIES:
+            ROUTES[capability] = chip.handle
 
 
 def route(intent) -> str:
@@ -42,14 +38,6 @@ def route(intent) -> str:
 
 def _route_one(intent: dict) -> str:
     action = intent.get("action", "unknown")
-
-    # Normalize ambiguous sub-actions back to their parent chip
-    if action in MEDIA_SUBACTIONS and intent.get("service"):
-        intent = {**intent, "action": "media_control", "cmd": action}
-        action = "media_control"
-    elif action in SYSTEM_SUBACTIONS and intent.get("setting"):
-        intent = {**intent, "action": "system_settings", "cmd": action}
-        action = "system_settings"
 
     if action == "unknown":
         reason = intent.get("reason", "Unknown command.")

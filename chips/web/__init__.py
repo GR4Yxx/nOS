@@ -2,7 +2,8 @@ import subprocess
 import requests
 
 NAME    = "web"
-ACTIONS = ["web_search"]
+FOCUSABLE    = False
+CAPABILITIES = ["web_search"]
 EXAMPLES = [
     '"search for arch linux wiki" → {"action": "web_search", "query": "arch linux wiki"}',
     '"what is the capital of France" → {"action": "web_search", "query": "capital of France"}',

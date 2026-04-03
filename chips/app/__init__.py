@@ -4,7 +4,8 @@ import shutil
 from . import wayland
 
 NAME    = "app"
-ACTIONS = ["open_app", "close_app"]
+FOCUSABLE    = False
+CAPABILITIES = ["open_app", "close_app"]
 EXAMPLES = [
     '"open firefox" → {"action": "open_app", "target": "firefox"}',
     '"close spotify" → {"action": "close_app", "target": "spotify"}',

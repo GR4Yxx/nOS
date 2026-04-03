@@ -1,9 +1,10 @@
-NAME     = "youtube"
-CHIP     = "media"
-ACTIONS  = []
+NAME         = "youtube"
+FOCUSABLE    = False
+CAPABILITIES = ["youtube_search"]
 EXAMPLES = [
-    '"search youtube for lo fi beats" → {"action": "media_control", "service": "youtube", "cmd": "search", "query": "lo fi beats"}',
-    '"find on youtube: dark side of the moon" → {"action": "media_control", "service": "youtube", "cmd": "search", "query": "dark side of the moon"}',
+    '"search youtube for lo fi beats" → {"action": "youtube_search", "query": "lo fi beats"}',
+    '"find on youtube: dark side of the moon" → {"action": "youtube_search", "query": "dark side of the moon"}',
+    '"youtube synthwave playlist" → {"action": "youtube_search", "query": "synthwave playlist"}',
 ]
 
 

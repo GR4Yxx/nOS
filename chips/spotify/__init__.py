@@ -1,12 +1,12 @@
-NAME     = "spotify"
-CHIP     = "media"
-ACTIONS  = []
+NAME         = "spotify"
+FOCUSABLE    = False
+CAPABILITIES = ["spotify_control"]
 EXAMPLES = [
-    '"play bohemian rhapsody" → {"action": "media_control", "service": "spotify", "cmd": "search", "query": "bohemian rhapsody"}',
-    '"pause spotify" → {"action": "media_control", "service": "spotify", "cmd": "pause"}',
-    '"next song" → {"action": "media_control", "service": "spotify", "cmd": "next"}',
-    '"previous track" → {"action": "media_control", "service": "spotify", "cmd": "previous"}',
-    '"set spotify volume to 80" → {"action": "media_control", "service": "spotify", "cmd": "volume", "value": 80}',
+    '"play bohemian rhapsody" → {"action": "spotify_control", "cmd": "search", "query": "bohemian rhapsody"}',
+    '"pause spotify" → {"action": "spotify_control", "cmd": "pause"}',
+    '"next song" → {"action": "spotify_control", "cmd": "next"}',
+    '"previous track" → {"action": "spotify_control", "cmd": "previous"}',
+    '"set spotify volume to 80" → {"action": "spotify_control", "cmd": "volume", "value": 80}',
 ]
 
 
