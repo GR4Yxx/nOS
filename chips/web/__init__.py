@@ -1,11 +1,22 @@
 import subprocess
 import requests
 
+NAME    = "web"
+ACTIONS = ["web_search"]
+EXAMPLES = [
+    '"search for arch linux wiki" → {"action": "web_search", "query": "arch linux wiki"}',
+    '"what is the capital of France" → {"action": "web_search", "query": "capital of France"}',
+    '"look up python asyncio" → {"action": "web_search", "query": "python asyncio"}',
+]
+
 DDGO_API = "https://api.duckduckgo.com/"
 
 
+def handle(intent: dict) -> str:
+    return _search(intent)
+
+
 def _open_in_browser(url: str) -> None:
-    """Open a URL in Firefox via swaymsg (non-blocking)."""
     subprocess.Popen(
         ["swaymsg", "exec", f"firefox '{url}'"],
         stdout=subprocess.DEVNULL,
@@ -13,7 +24,7 @@ def _open_in_browser(url: str) -> None:
     )
 
 
-def search(intent: dict) -> str:
+def _search(intent: dict) -> str:
     query = intent.get("query", "").strip()
     if not query:
         return "No search query provided."
@@ -34,13 +45,11 @@ def search(intent: dict) -> str:
 
     lines = [f"Search results for '{query}':"]
 
-    # Abstract (direct answer)
     if data.get("AbstractText"):
         lines.append(f"\n  {data['AbstractText']}")
         if data.get("AbstractURL"):
             lines.append(f"  Source: {data['AbstractURL']}")
 
-    # Related topics
     topics = data.get("RelatedTopics", [])[:5]
     if topics:
         lines.append("\n  Related:")
@@ -50,7 +59,6 @@ def search(intent: dict) -> str:
                 if t.get("FirstURL"):
                     lines.append(f"    {t['FirstURL']}")
 
-    # No instant answer — open browser
     if len(lines) == 1:
         _open_in_browser(search_url)
         return f"No instant answer for '{query}'. Opening browser."

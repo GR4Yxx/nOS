@@ -1,0 +1,20 @@
+# nos.rig — nOS system configuration
+# Controls which chips and gels are loaded at startup.
+# Edit this file to add, remove, or swap capabilities. No code changes needed.
+
+[core]
+model_fast = "llama3.2:3b"
+model_full = "llama3"
+voice      = true
+
+[chips]
+enabled = ["app", "system", "file", "web", "install", "media", "message", "data"]
+
+[chips.media]
+gels = ["spotify", "youtube"]
+
+[chips.message]
+gels = ["discord", "email"]
+
+[chips.data]
+gels = ["email", "calendar"]

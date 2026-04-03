@@ -1,36 +1,32 @@
-"""
-Media control handler — Spotify Web API + YouTube Data API.
-Requires credentials in config.py.
-"""
+NAME     = "spotify"
+CHIP     = "media"
+ACTIONS  = []
+EXAMPLES = [
+    '"play bohemian rhapsody" → {"action": "media_control", "service": "spotify", "cmd": "search", "query": "bohemian rhapsody"}',
+    '"pause spotify" → {"action": "media_control", "service": "spotify", "cmd": "pause"}',
+    '"next song" → {"action": "media_control", "service": "spotify", "cmd": "next"}',
+    '"previous track" → {"action": "media_control", "service": "spotify", "cmd": "previous"}',
+    '"set spotify volume to 80" → {"action": "media_control", "service": "spotify", "cmd": "volume", "value": 80}',
+]
 
 
 def handle(intent: dict) -> str:
-    service = intent.get("service", "spotify").strip().lower()
     action = (intent.get("cmd") or intent.get("action", "")).strip().lower()
-    query = intent.get("query", "").strip()
-    value = intent.get("value")
+    query  = intent.get("query", "").strip()
+    value  = intent.get("value")
 
-    if service == "spotify":
-        return _spotify(action, query, value)
-    elif service == "youtube":
-        return _youtube(action, query)
-    else:
-        return f"Media service '{service}' not supported."
-
-
-def _spotify(action: str, query: str = "", value=None) -> str:
     try:
         from config import SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, SPOTIFY_REFRESH_TOKEN
     except ImportError:
         return "Spotify not configured. Add SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, SPOTIFY_REFRESH_TOKEN to config.py."
 
-    token = _get_spotify_token(SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, SPOTIFY_REFRESH_TOKEN)
+    token = _get_token(SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, SPOTIFY_REFRESH_TOKEN)
     if not token:
         return "Could not authenticate with Spotify."
 
     import requests
     headers = {"Authorization": f"Bearer {token}"}
-    base = "https://api.spotify.com/v1/me/player"
+    base    = "https://api.spotify.com/v1/me/player"
 
     try:
         if action == "play":
@@ -50,7 +46,7 @@ def _spotify(action: str, query: str = "", value=None) -> str:
             return "Went to previous track." if resp.status_code in (200, 204) else f"Spotify error: {resp.status_code}"
 
         elif action == "volume" and value is not None:
-            vol = max(0, min(100, int(value)))
+            vol  = max(0, min(100, int(value)))
             resp = requests.put(f"{base}/volume?volume_percent={vol}", headers=headers, timeout=10)
             return f"Spotify volume set to {vol}%." if resp.status_code in (200, 204) else f"Spotify error: {resp.status_code}"
 
@@ -79,10 +75,8 @@ def _spotify(action: str, query: str = "", value=None) -> str:
         return f"Spotify error: {e}"
 
 
-def _get_spotify_token(client_id: str, client_secret: str, refresh_token: str) -> str:
-    import requests
-    import base64
-
+def _get_token(client_id: str, client_secret: str, refresh_token: str) -> str:
+    import requests, base64
     credentials = base64.b64encode(f"{client_id}:{client_secret}".encode()).decode()
     try:
         resp = requests.post(
@@ -96,42 +90,3 @@ def _get_spotify_token(client_id: str, client_secret: str, refresh_token: str) -
     except Exception:
         pass
     return ""
-
-
-def _youtube(action: str, query: str = "") -> str:
-    try:
-        from config import YOUTUBE_API_KEY
-    except ImportError:
-        return "YouTube not configured. Add YOUTUBE_API_KEY to config.py."
-
-    if not query:
-        return "No search query provided."
-
-    import requests
-
-    try:
-        resp = requests.get(
-            "https://www.googleapis.com/youtube/v3/search",
-            params={
-                "q": query,
-                "part": "snippet",
-                "type": "video",
-                "maxResults": 3,
-                "key": YOUTUBE_API_KEY,
-            },
-            timeout=10,
-        )
-        if resp.status_code == 200:
-            items = resp.json().get("items", [])
-            if not items:
-                return f"No YouTube results for '{query}'."
-            lines = [f"YouTube results for '{query}':"]
-            for item in items:
-                title = item["snippet"]["title"]
-                vid_id = item["id"]["videoId"]
-                lines.append(f"  • {title}")
-                lines.append(f"    https://youtube.com/watch?v={vid_id}")
-            return "\n".join(lines)
-        return f"YouTube API error: {resp.status_code}"
-    except Exception as e:
-        return f"YouTube error: {e}"

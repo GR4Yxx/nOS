@@ -1,17 +1,40 @@
-import os
 import shutil
 import subprocess
 from pathlib import Path
 
+NAME    = "file"
+ACTIONS = ["file_search", "file_create", "file_delete", "file_move", "file_rename"]
+EXAMPLES = [
+    '"find my resume" → {"action": "file_search", "query": "resume"}',
+    '"create a file called notes.txt" → {"action": "file_create", "name": "notes.txt", "type": "file"}',
+    '"create a folder called projects" → {"action": "file_create", "name": "projects", "type": "dir"}',
+    '"delete ~/notes.txt" → {"action": "file_delete", "path": "~/notes.txt"}',
+    '"move notes.txt to documents" → {"action": "file_move", "src": "~/notes.txt", "dest": "~/Documents/notes.txt"}',
+    '"rename notes.txt to journal.txt" → {"action": "file_rename", "src": "~/notes.txt", "new_name": "journal.txt"}',
+]
 
-def search(intent: dict) -> str:
+
+def handle(intent: dict) -> str:
+    action = intent.get("action")
+    if action == "file_search":
+        return _search(intent)
+    elif action == "file_create":
+        return _create(intent)
+    elif action == "file_delete":
+        return _delete(intent)
+    elif action == "file_move":
+        return _move(intent)
+    elif action == "file_rename":
+        return _rename(intent)
+    return f"Unknown file action: '{action}'"
+
+
+def _search(intent: dict) -> str:
     query = intent.get("query", "").strip()
     if not query:
         return "No search query provided."
 
     home = Path.home()
-    # Use fd if available, else fall back to find
-    import shutil
     matches = []
     if shutil.which("fd"):
         fd_result = subprocess.run(
@@ -39,7 +62,7 @@ def search(intent: dict) -> str:
     return result.strip()
 
 
-def create(intent: dict) -> str:
+def _create(intent: dict) -> str:
     name = intent.get("name", "").strip()
     path = intent.get("path", "~").strip()
     ftype = intent.get("type", "file").strip()
@@ -47,9 +70,7 @@ def create(intent: dict) -> str:
     if not name:
         return "No filename specified."
 
-    base = Path(path).expanduser()
-    target = base / name
-
+    target = Path(path).expanduser() / name
     try:
         if ftype == "dir":
             target.mkdir(parents=True, exist_ok=True)
@@ -61,7 +82,7 @@ def create(intent: dict) -> str:
         return f"Could not create '{target}': {e}"
 
 
-def delete(intent: dict) -> str:
+def _delete(intent: dict) -> str:
     path = intent.get("path", "").strip()
     if not path:
         return "No path specified."
@@ -70,7 +91,6 @@ def delete(intent: dict) -> str:
     if not target.exists():
         return f"'{target}' does not exist."
 
-    # Safety: refuse to delete home dir or root
     home = Path.home()
     if target == home or str(target) == "/":
         return "Refusing to delete home directory or root."
@@ -90,7 +110,6 @@ def delete(intent: dict) -> str:
 
 
 def _find_dir(name: str) -> Path | None:
-    """Search home directory for a folder matching name."""
     clean = name.rstrip("/")
     home = Path.home()
     if shutil.which("fd"):
@@ -111,10 +130,9 @@ def _find_dir(name: str) -> Path | None:
     return None
 
 
-def rename(intent: dict) -> str:
+def _rename(intent: dict) -> str:
     src = intent.get("src", "").strip()
     new_name = intent.get("new_name", "").strip()
-
     if not src or not new_name:
         return "Source path and new name required."
 
@@ -133,10 +151,9 @@ def rename(intent: dict) -> str:
         return f"Could not rename: {e}"
 
 
-def move(intent: dict) -> str:
+def _move(intent: dict) -> str:
     src = intent.get("src", "").strip()
     dest = intent.get("dest", "").strip()
-
     if not src or not dest:
         return "Source and destination paths required."
 
@@ -146,7 +163,6 @@ def move(intent: dict) -> str:
     if not src_path.exists():
         return f"Source '{src_path}' does not exist."
 
-    # If dest doesn't exist as a literal path, search for the directory
     if not dest_path.exists():
         found = _find_dir(dest_path.name if dest_path.name else dest)
         if found:

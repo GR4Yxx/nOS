@@ -1,21 +1,5 @@
-import subprocess
 import shutil
-
-
-def handle(intent: dict) -> str:
-    setting = intent.get("setting", "")
-    action = intent.get("action_type") or intent.get("cmd") or "set"
-    value = intent.get("value")
-    network = intent.get("network")
-
-    if setting == "volume":
-        return _volume(action, value)
-    elif setting == "brightness":
-        return _brightness(action, value)
-    elif setting == "wifi":
-        return _wifi(action, network)
-    else:
-        return f"Unknown setting: '{setting}'"
+import subprocess
 
 
 def _run(*cmd) -> tuple[int, str, str]:
@@ -23,7 +7,7 @@ def _run(*cmd) -> tuple[int, str, str]:
     return result.returncode, result.stdout.strip(), result.stderr.strip()
 
 
-def _volume(action: str, value) -> str:
+def handle(action: str, value) -> str:
     if action == "get":
         for tool, args in [
             ("wpctl",  ["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"]),
@@ -49,7 +33,6 @@ def _volume(action: str, value) -> str:
     if value is None:
         return "No volume value specified."
 
-    # Relative adjustment: "+10" or "-10"
     if isinstance(value, str) and (value.startswith("+") or value.startswith("-")):
         delta = int(value)
         if shutil.which("wpctl"):
@@ -77,51 +60,3 @@ def _volume(action: str, value) -> str:
             return f"Volume set to {pct}%." if rc == 0 else f"Could not set volume: {err}"
 
     return "No audio tool found. Install pipewire (wpctl) or alsa-utils (amixer)."
-
-
-def _brightness(action: str, value) -> str:
-    if not shutil.which("brightnessctl"):
-        return "brightnessctl not found. Install with: sudo pacman -S brightnessctl"
-
-    if action == "get":
-        rc, out, _ = _run("brightnessctl", "get")
-        return f"Brightness: {out}" if rc == 0 else "Could not get brightness."
-
-    if value is None:
-        return "No brightness value specified."
-
-    # Relative adjustment: "+10" or "-10"
-    if isinstance(value, str) and (value.startswith("+") or value.startswith("-")):
-        delta = int(value)
-        op = f"{abs(delta)}%+" if delta > 0 else f"{abs(delta)}%-"
-        rc, _, err = _run("brightnessctl", "set", op)
-        return f"Brightness {'up' if delta > 0 else 'down'} {abs(delta)}%." if rc == 0 else f"Could not adjust brightness: {err}"
-
-    pct = max(0, min(100, int(value)))
-    rc, _, err = _run("brightnessctl", "set", f"{pct}%")
-    return f"Brightness set to {pct}%." if rc == 0 else f"Could not set brightness: {err}"
-
-
-def _wifi(action: str, network: str = None) -> str:
-    if not shutil.which("nmcli"):
-        return "nmcli not found. Install with: sudo pacman -S networkmanager"
-
-    if action in ("get", "status"):
-        rc, out, _ = _run("nmcli", "-t", "-f", "TYPE,DEVICE,STATE,CONNECTION", "device", "status")
-        if rc == 0:
-            for line in out.split("\n"):
-                parts = line.split(":")
-                if len(parts) >= 4 and parts[0] == "wifi":
-                    state, connection = parts[2], parts[3]
-                    if connection:
-                        return f"WiFi: {connection} ({state})"
-                    return f"WiFi: {state}"
-        return "WiFi status unknown."
-
-    if action == "connect":
-        if not network:
-            return "No network name specified."
-        rc, _, err = _run("nmcli", "device", "wifi", "connect", network)
-        return f"Connected to {network}." if rc == 0 else f"Could not connect to '{network}': {err}"
-
-    return f"Unknown wifi action: '{action}'"

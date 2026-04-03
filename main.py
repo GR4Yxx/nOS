@@ -9,11 +9,14 @@ import time
 import readline  # enables up-arrow command history
 from termcolor import colored
 
-from intent_engine import parse_intent
-from action_router import route
-from voice_input import listen
-from wake_word import listen_for_wake_word
-from memory_store import save as memory_save, recall as memory_recall
+from core.core import parse_intent, load as core_load
+from core.grid import route, load as grid_load
+from core.feed import listen, listen_for_wake_word
+from core.spool import save as memory_save, recall as memory_recall
+
+# Boot: load chips and build prompt from nos.rig
+grid_load()
+core_load()
 
 BANNER = r"""
   ███╗   ██╗ ██████╗ ███████╗
