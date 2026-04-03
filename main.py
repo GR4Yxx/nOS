@@ -67,7 +67,9 @@ def run_always_on(session_history: list):
     print(colored("  Always-on mode active. Say 'Hey Jarvis' to give a command. Ctrl+C to exit.\n", "cyan"))
     try:
         while True:
-            listen_for_wake_word()
+            if not listen_for_wake_word():
+                print(colored("  always-on unavailable — mic not found.\n", "red"))
+                return
             user_input = listen()
             if not user_input:
                 continue

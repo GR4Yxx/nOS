@@ -6,6 +6,8 @@ Fast path: regex for unambiguous commands. LLM path: 3B model, 8B fallback.
 import json
 import re
 import importlib
+import subprocess
+import time
 import tomllib
 from pathlib import Path
 import ollama
@@ -51,6 +53,30 @@ def load(rig_path: Path = _RIG_PATH) -> None:
         examples.extend(getattr(chip, "EXAMPLES", []))
 
     SYSTEM_PROMPT = _PROMPT_BASE + "\n".join(examples)
+
+
+def _ensure_ollama(max_wait: int = 30) -> bool:
+    """Verify Ollama is running. If not, restart it and wait up to max_wait seconds."""
+    try:
+        ollama.list()
+        return True
+    except Exception:
+        pass
+
+    try:
+        subprocess.run(["systemctl", "restart", "ollama"], capture_output=True, timeout=10)
+    except Exception:
+        return False
+
+    deadline = time.time() + max_wait
+    while time.time() < deadline:
+        try:
+            ollama.list()
+            return True
+        except Exception:
+            time.sleep(1)
+
+    return False
 
 
 def _active_model() -> str:
@@ -157,6 +183,9 @@ def parse_intent(user_input: str, context: str = "", session_history: list = [])
     fast = _fast_parse(user_input)
     if fast is not None:
         return fast
+
+    if not _ensure_ollama():
+        return {"action": "unknown", "reason": "Ollama is not responding and could not be restarted. Run: systemctl start ollama"}
 
     model  = _active_model()
     system = SYSTEM_PROMPT
