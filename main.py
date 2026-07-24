@@ -18,6 +18,9 @@ from core.spool import save as memory_save, recall as memory_recall
 grid_load()
 core_load()
 
+# Focus mode state — None = normal nOS mode, module = focused chip
+_focused_chip = None
+
 BANNER = r"""
   ███╗   ██╗ ██████╗ ███████╗
   ████╗  ██║██╔═══██╗██╔════╝
@@ -28,20 +31,32 @@ BANNER = r"""
 """
 
 ACTION_COLORS = {
-    "open_app":       "cyan",
-    "close_app":      "cyan",
+    "open_app":        "cyan",
+    "close_app":       "cyan",
     "system_settings": "yellow",
-    "file_search":    "blue",
-    "file_create":    "blue",
-    "file_delete":    "red",
-    "file_move":      "blue",
-    "web_search":     "magenta",
-    "install_app":    "green",
-    "get_data":       "cyan",
-    "send_message":   "yellow",
-    "media_control":  "magenta",
-    "unknown":        "red",
+    "file_search":     "blue",
+    "file_create":     "blue",
+    "file_delete":     "red",
+    "file_move":       "blue",
+    "web_search":      "magenta",
+    "install_app":     "green",
+    "get_data":        "cyan",
+    "send_message":    "yellow",
+    "media_control":   "magenta",
+    "firefox_open":    "green",
+    "firefox_tab_new": "green",
+    "firefox_tab_close": "yellow",
+    "firefox_navigate": "green",
+    "firefox_back":    "cyan",
+    "firefox_forward": "cyan",
+    "firefox_reload":  "cyan",
+    "firefox_find":    "magenta",
+    "firefox_click":   "yellow",
+    "firefox_read":    "blue",
+    "unknown":         "red",
 }
+
+_FOCUS_EXIT_WORDS = {"exit", "back", "nOS", "nos", "quit focus", "exit focus", "leave"}
 
 
 def print_banner():
@@ -94,13 +109,78 @@ def _update_session(session_history: list, user_input: str, intents, result: str
         session_history.pop(0)
 
 
+def _get_prompt() -> str:
+    """Return the input prompt based on focus state."""
+    if _focused_chip is not None:
+        return colored(f"{_focused_chip.NAME} › ", "green", attrs=["bold"])
+    return colored("nOS › ", "cyan", attrs=["bold"])
+
+
+def _try_enter_focus(user_input: str) -> bool:
+    """
+    If the user typed 'focus <chip>' or '<chip> mode', enter focus on that chip.
+    Returns True if focus was entered.
+    """
+    global _focused_chip
+    m = re.match(r"^focus\s+(\w+)$|^(\w+)\s+mode$|^(\w+)\s+focus$", user_input.strip(), re.I)
+    if not m:
+        return False
+    chip_name = (m.group(1) or m.group(2) or m.group(3)).lower()
+    try:
+        import importlib
+        chip = importlib.import_module(f"chips.{chip_name}")
+        if not getattr(chip, "FOCUSABLE", False):
+            print(colored(f"\n  '{chip_name}' chip is not focusable.\n", "red"))
+            return True
+        _focused_chip = chip
+        print(colored(f"\n  Switched to {chip_name} › mode. Type 'exit' to return to nOS.\n", "green"))
+        return True
+    except ImportError:
+        print(colored(f"\n  No chip named '{chip_name}' found.\n", "red"))
+        return True
+
+
+def _handle_focused(user_input: str, session_history: list):
+    """Route a command through the focused chip's fast path, then LLM if needed."""
+    global _focused_chip
+
+    # Fast path
+    fast_result = _focused_chip.handle_raw(user_input)
+    if fast_result is not None:
+        print()
+        print(colored(f"  {fast_result}", "white"))
+        print()
+        return
+
+    # LLM path with chip context
+    print(colored("  thinking...", "dark_grey") + "               ", end="\r")
+    t0 = time.time()
+    context = memory_recall(user_input)
+    intents = parse_intent(user_input, context, session_history)
+    result = route(intents)
+    elapsed = time.time() - t0
+    _update_session(session_history, user_input, intents, result)
+    memory_save(user_input, intents if isinstance(intents, dict) else intents[0], result)
+    print_result(intents if isinstance(intents, dict) else intents[0], result, elapsed)
+
+
 def run():
+    """Main REPL loop: read a line, parse to intent, route, print, remember.
+
+    Handles the special inputs before parsing: "exit"/"quit"/"q" to leave,
+    "mic" for a single voice command, "always-on" for the wake-word loop,
+    "focus <chip>" to enter a chip-scoped mode, and conversational filler.
+    Ctrl+C / EOF at the prompt exit cleanly. Every command's (input, intent,
+    result) is written to vector memory via memory_save and to a rolling
+    5-entry session_history used for reference resolution.
+    """
+    global _focused_chip
     print_banner()
     session_history = []
 
     while True:
         try:
-            user_input = input(colored("nOS › ", "cyan", attrs=["bold"])).strip()
+            user_input = input(_get_prompt()).strip()
         except (EOFError, KeyboardInterrupt):
             print(colored("\n\n  nOS shutting down.\n", "dark_grey"))
             sys.exit(0)
@@ -108,9 +188,22 @@ def run():
         if not user_input:
             continue
 
-        if user_input.lower() in ("exit", "quit", "q"):
+        # Global exit
+        if user_input.lower() in ("exit", "quit", "q") and _focused_chip is None:
             print(colored("\n  nOS shutting down.\n", "dark_grey"))
             break
+
+        # Focus exit
+        if _focused_chip is not None and user_input.lower() in _FOCUS_EXIT_WORDS:
+            chip_name = _focused_chip.NAME
+            _focused_chip = None
+            print(colored(f"\n  Returned to nOS from {chip_name} mode.\n", "dark_grey"))
+            continue
+
+        # Focus mode — route to chip
+        if _focused_chip is not None:
+            _handle_focused(user_input, session_history)
+            continue
 
         if user_input.lower() == "mic":
             user_input = listen()
@@ -119,6 +212,10 @@ def run():
 
         if user_input.lower() == "always-on":
             run_always_on(session_history)
+            continue
+
+        # Enter focus mode
+        if _try_enter_focus(user_input):
             continue
 
         # Conversational short-circuit

@@ -1,3 +1,13 @@
+"""
+Spool — vector memory over ChromaDB, persisted at ~/.nos/memory/.
+
+save() and recall() are deliberately best-effort: both swallow every exception
+and degrade to a no-op / empty string rather than propagating. A corrupt store
+is detected on open and wiped-and-recreated (_reset). recall() output is fed
+back into the intent-engine system prompt as "Relevant past commands" — note
+that this is untrusted historical text re-entering the prompt that emits action
+JSON (see README, prompt-injection section).
+"""
 import json
 import shutil
 import time

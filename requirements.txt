@@ -1,0 +1,30 @@
+# nOS runtime dependencies.
+# Versions are intentionally left unpinned — this project was developed against
+# whatever was current in March 2026 on Python 3.14, and exact versions were
+# never recorded. Pin these yourself if you need reproducibility.
+#
+# Platform note: this targets Arch Linux. `sounddevice` needs PortAudio and
+# `openai-whisper` pulls in torch (CPU build here). Neither the voice stack nor
+# the OS handlers run on Windows or macOS.
+
+# Local LLM client (talks to a running Ollama daemon)
+ollama
+
+# Vector memory store
+chromadb
+
+# Voice input: STT, mic capture, wake word
+openai-whisper
+sounddevice
+openwakeword
+numpy
+
+# HTTP for web search and the API-backed chips (Spotify, Discord, YouTube)
+requests
+
+# Terminal color output
+termcolor
+
+# Standard-library modules used but NOT listed here because they ship with
+# CPython: json, re, subprocess, pathlib, tomllib, importlib, imaplib, smtplib,
+# email, wave, tempfile, readline (Unix-only), warnings, time, os, sys, shutil.

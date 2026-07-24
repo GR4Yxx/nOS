@@ -180,6 +180,24 @@ def _fast_parse(text: str):
 
 
 def parse_intent(user_input: str, context: str = "", session_history: list = []):
+    """Turn a raw command into an intent dict (or list of dicts for multi-step).
+
+    Path and failure modes:
+    1. Regex fast path (_fast_parse) handles unambiguous commands with no LLM
+       call at all — open/close, volume, brightness, wifi, search, install, find.
+       Conversational filler returns {"action": "unknown"}.
+    2. Otherwise the LLM path runs. If Ollama is down, _ensure_ollama tries one
+       `systemctl restart ollama` and waits up to 30s; on failure this returns
+       {"action": "unknown"} with a hint to start Ollama manually.
+    3. The active model is llama3.2:3b if present, else llama3. session_history
+       and recalled `context` are appended to the system prompt to resolve
+       references like "it"/"that". NOTE: num_ctx is never set, so Ollama uses
+       its default context window regardless of model capacity.
+    4. Model output is parsed by _extract_json. Any exception from the chat call
+       returns {"action": "unknown", "reason": "Model error: ..."}.
+
+    Returns a dict, or a list of dicts, always containing an "action" key.
+    """
     fast = _fast_parse(user_input)
     if fast is not None:
         return fast
@@ -211,6 +229,12 @@ def parse_intent(user_input: str, context: str = "", session_history: list = [])
 
 
 def _extract_json(raw: str, original_input: str):
+    """Coerce raw model text into a valid intent, escalating through fallbacks.
+
+    Tries, in order: (1) strip code fences and json.loads the whole string;
+    (2) regex-extract the first [...] array; (3) regex-extract the first {...}
+    object. If all three fail, hands off to _retry_parse for one more LLM call.
+    """
     raw = re.sub(r"```(?:json)?\s*", "", raw).strip("` \n")
 
     try:
@@ -244,6 +268,14 @@ def _extract_json(raw: str, original_input: str):
 
 
 def _retry_parse(user_input: str) -> dict:
+    """Last-resort re-parse: ONE more LLM call with a stripped-down strict prompt.
+
+    This is the only retry in the pipeline. It drops the full system prompt and
+    asks (via ollama.generate) for a bare JSON object, then regex-extracts the
+    first {...}. If that also fails or raises, returns
+    {"action": "unknown", "reason": "Could not parse: ..."} and the command is
+    reported to the user as not understood. There is no third attempt.
+    """
     strict_prompt = f'Respond with ONLY a JSON object, nothing else.\nParse: "{user_input}"\nJSON:'
     try:
         response = ollama.generate(

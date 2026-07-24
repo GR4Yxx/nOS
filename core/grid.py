@@ -28,6 +28,12 @@ def load(rig_path: Path = _RIG_PATH) -> None:
 
 
 def route(intent) -> str:
+    """Dispatch an intent (dict) or multi-step intent (list of dicts) to chips.
+
+    A list is executed in order, one _route_one call per step, results joined
+    with "Step N:" prefixes. There is no transaction or rollback: if step 2
+    fails, steps 1 and 3 still run. Always returns a user-facing string.
+    """
     if isinstance(intent, list):
         results = []
         for i, step in enumerate(intent, 1):
@@ -37,6 +43,15 @@ def route(intent) -> str:
 
 
 def _route_one(intent: dict) -> str:
+    """Route a single intent to its chip and return the chip's result string.
+
+    Failure modes, all returned as strings (never raised):
+    - action == "unknown": friendly "I don't know how to do that yet" message.
+    - action has no chip in ROUTES: "No chip loaded for action '...'".
+    - the chip's handle() raises: caught here and returned as
+      "Error executing '<action>': <exception>". This is the catch-all that
+      keeps a handler bug from crashing the REPL.
+    """
     action = intent.get("action", "unknown")
 
     if action == "unknown":
